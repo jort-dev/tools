@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Colors - Jort</title>
+    <meta name="description" content="Fill your whole screen with one color.">
+    <meta name="theme-color" content="#388e3c">
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        html, body { height: 100%; overflow: hidden; }
+        body { background: #388e3c; }
+        #screen { position: fixed; inset: 0; width: 100%; border: 0; background: none; cursor: pointer; }
+        #screen:focus-visible { outline-offset: -4px; }
+        .hidden #screen { cursor: none; }
+        .hidden #panel { display: none; }
+        #panel {
+            position: fixed; left: 50%; bottom: max(1.5rem, env(safe-area-inset-bottom)); translate: -50%;
+            width: max-content; max-width: calc(100% - 2rem); padding: 0.9rem 1rem;
+            border-radius: 0.75rem; background: white; box-shadow: 0 0.25rem 2rem rgb(0 0 0 / 0.25);
+        }
+        #colors { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+        #colors button { width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid rgb(0 0 0 / 0.2); border-radius: 50%; cursor: pointer; }
+        #colors [aria-pressed="true"] { outline: 2px solid var(--theme); outline-offset: 2px; }
+        .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.25rem; margin-top: 0.8rem; font-size: 0.9rem; }
+        .row label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+        .row input { width: 2.5rem; height: 1.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
+        #full { padding: 0.2rem 0.7rem; border: 0; border-radius: 0.4rem; background: var(--theme); color: white; font: inherit; font-weight: 700; cursor: pointer; }
+        #full:hover { background: var(--theme-dark); }
+        #hint { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.8rem; text-align: center; }
+    </style>
+</head>
+<body>
+<button id="screen" aria-label="Show or hide the controls"></button>
+<div id="panel">
+    <div id="colors"></div>
+    <div class="row">
+        <a href="/">&larr; Tools</a>
+        <label><input type="color" id="custom"> Any color</label>
+        <button id="full">Full screen</button>
+    </div>
+    <p id="hint">Click the color to hide or show this.</p>
+</div>
+<script>
+    const COLORS = { White: '#ffffff', Black: '#000000', Red: '#ff0000', Orange: '#ff8000', Yellow: '#ffff00', Green: '#00ff00', Cyan: '#00ffff', Blue: '#0000ff', Purple: '#8000ff', Pink: '#ff00aa' };
+    const $ = id => document.getElementById(id);
+
+    // The color is in the address, so it survives a refresh and can be shared
+    function show(color) {
+        document.body.style.background = color;
+        document.querySelector('[name=theme-color]').content = color;
+        $('custom').value = color;
+        for (const button of $('colors').children) button.setAttribute('aria-pressed', button.value === color);
+    }
+    function pick(color) {
+        show(color);
+        history.replaceState(null, '', color);
+    }
+    const fromAddress = () => /^#[0-9a-f]{6}$/i.test(location.hash) ? location.hash.toLowerCase() : '#388e3c';
+
+    for (const [name, color] of Object.entries(COLORS)) {
+        const button = document.createElement('button');
+        button.value = color;
+        button.title = name;
+        button.setAttribute('aria-label', name);
+        button.style.background = color;
+        button.onclick = () => pick(color);
+        $('colors').append(button);
+    }
+    $('custom').oninput = event => pick(event.target.value);
+    $('screen').onclick = () => document.body.classList.toggle('hidden');
+    onhashchange = () => show(fromAddress());
+    show(fromAddress());
+
+    // iPhones can't do this
+    $('full').hidden = !document.fullscreenEnabled;
+    $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    document.onfullscreenchange = () => {
+        const full = !!document.fullscreenElement;
+        $('full').textContent = full ? 'Exit full screen' : 'Full screen';
+        document.body.classList.toggle('hidden', full); // only the color
+    };
+
+    // Keeps the screen on, where the browser allows it
+    const stayOn = () => document.visibilityState === 'visible' && navigator.wakeLock?.request('screen').catch(() => {});
+    document.addEventListener('visibilitychange', stayOn);
+    stayOn();
+</script>
+</body>
+</html>
