@@ -55,9 +55,15 @@
         #colors [aria-pressed="true"] { outline: 2px solid var(--theme); outline-offset: 2px; }
         .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.25rem; margin-top: 0.8rem; font-size: 0.9rem; }
         .row label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; }
+        @media (max-width: 30rem) { .row { justify-content: center; } }
+        #open { padding: 0; border: 0; background: none; color: var(--theme-dark); font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
         .row input { width: 2.5rem; height: 1.75rem; padding: 0; border: 0; background: none; cursor: pointer; }
-        #full { padding: 0.2rem 0.7rem; border: 0; border-radius: 0.4rem; background: var(--theme); color: white; font: inherit; font-weight: 700; cursor: pointer; }
-        #full:hover { background: var(--theme-dark); }
+        #full, #save button { padding: 0.2rem 0.7rem; border: 0; border-radius: 0.4rem; background: var(--theme); color: white; font: inherit; font-weight: 700; cursor: pointer; }
+        #full:hover, #save button:hover { background: var(--theme-dark); }
+        #save { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--line); font-size: 0.9rem; }
+        #save[hidden], #own[hidden] { display: none; }
+        #save select, #save input { padding: 0.2rem 0.4rem; border: 1px solid #899189; border-radius: 0.4rem; background: white; color: inherit; font: inherit; font-size: 1rem; }
+        #save input { width: 5rem; }
         #hint { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.8rem; text-align: center; }
     </style>
     <!-- The font, inside the file so it works on its own -->
@@ -72,8 +78,24 @@
     <div class="row">
         <a href="https://tools.jort.dev">&larr; Tools</a>
         <label><input type="color" id="custom"> Any color</label>
+        <button id="open" aria-expanded="false" aria-controls="save">Save image</button>
         <button id="full">Full screen</button>
     </div>
+    <form id="save" hidden>
+        <select id="size" aria-label="Size of the image">
+            <option value="screen">This screen</option>
+            <option value="1920x1080">Full HD (1920 × 1080)</option>
+            <option value="3840x2160">4K (3840 × 2160)</option>
+            <option value="1080x1920">Phone (1080 × 1920)</option>
+            <option value="1080x1080">Square (1080 × 1080)</option>
+            <option value="own">Own size</option>
+        </select>
+        <span id="own" hidden>
+            <input type="number" id="width" min="1" max="8000" value="1000" required aria-label="Width"> ×
+            <input type="number" id="height" min="1" max="8000" value="1000" required aria-label="Height">
+        </span>
+        <button>Download</button>
+    </form>
     <p id="hint">Click the color to hide or show this.</p>
 </div>
 <script>
@@ -114,6 +136,36 @@
         const full = !!document.fullscreenElement;
         $('full').textContent = full ? 'Exit full screen' : 'Full screen';
         document.body.classList.toggle('hidden', full); // only the color
+    };
+
+    // The color as an image
+    $('open').onclick = () => {
+        $('save').hidden = !$('save').hidden;
+        $('open').setAttribute('aria-expanded', !$('save').hidden);
+    };
+    $('size').options[0].text += ` (${Math.round(screen.width * devicePixelRatio)} × ${Math.round(screen.height * devicePixelRatio)})`;
+    $('size').onchange = () => {
+        const own = $('size').value === 'own';
+        $('own').hidden = !own;
+        $('width').disabled = $('height').disabled = !own; // otherwise a wrong size in there blocks the other sizes
+    };
+    $('size').onchange();
+    $('save').onsubmit = event => {
+        event.preventDefault();
+        const size = $('size').value;
+        const [width, height] = size === 'screen' ? [screen.width, screen.height].map(n => Math.round(n * devicePixelRatio))
+            : size === 'own' ? [+$('width').value, +$('height').value] : size.split('x').map(Number);
+        const color = $('custom').value;
+        const canvas = Object.assign(document.createElement('canvas'), { width, height });
+        const context = canvas.getContext('2d');
+        context.fillStyle = color;
+        context.fillRect(0, 0, width, height);
+        canvas.toBlob(image => {
+            if (!image) return alert('This image is too big for your browser. Try a smaller size.');
+            const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(image), download: `${color.slice(1)}-${width}x${height}.png` });
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        });
     };
 
     // Keeps the screen on, where the browser allows it
